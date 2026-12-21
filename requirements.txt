@@ -1,0 +1,13 @@
+fastapi==0.133.1
+uvicorn==0.41.0
+python-multipart==0.0.22
+numpy==2.4.2
+pandas==3.0.1
+scipy==1.17.1
+scikit-learn==1.8.0
+joblib==1.5.3
+mne==1.11.0
+opencv-python==4.13.0.92
+mediapipe==0.10.11
+pymongo==4.16.0
+pywhatkit; sys_platform == "win32"

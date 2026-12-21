@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroWatch · Next-Gen Cognitive Interface</title>
+  <meta name="description" content="NeuroWatch - Real-time EEG cognitive monitoring with AI-powered brain state classification and vision analysis.">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    /* ═══════════════════════════════════════════════════
+       VARIABLES & RESET
+    ═══════════════════════════════════════════════════ */
+    :root {
+      --bg: #04060f;
+      --bg2: #080d1a;
+      --surface: #0b1120;
+      --surface2: #101728;
+      --border: #1a2438;
+      --border2: #243050;
+      --cyan: #00f5c4;
+      --violet: #7c3aed;
+      --red: #ff4757;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --text: #ddeeff;
+      --muted: #4a6080;
+      --muted2: #1e2e45;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(0, 245, 196, .015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 245, 196, .015) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       NEURAL CANVAS (full-screen background animation)
+    ═══════════════════════════════════════════════════ */
+    #neural-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       FLOATING PARTICLES
+    ═══════════════════════════════════════════════════ */
+    .particle {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+      animation: floatUp linear infinite;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(100vh) scale(0); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       PAGE WRAPPER
+    ═══════════════════════════════════════════════════ */
+    .page {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       NAV BAR
+    ═══════════════════════════════════════════════════ */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 40px;
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(26, 36, 56, 0.4);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(4, 6, 15, 0.5);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 20px rgba(0, 245, 196, 0.3);
+      animation: logoPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes logoPulse {
+      0%, 100% { box-shadow: 0 0 20px rgba(0, 245, 196, 0.3); }
+      50% { box-shadow: 0 0 35px rgba(0, 245, 196, 0.5), 0 0 60px rgba(124, 58, 237, 0.2); }
+    }
+
+    .logo-text {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text span { color: var(--cyan); }
+
+    .nav-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono';
+      font-size: 0.65rem;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      padding: 6px 16px;
+      border: 1px solid rgba(0, 245, 196, 0.2);
+      border-radius: 20px;
+      background: rgba(0, 245, 196, 0.05);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+      animation: blink 2s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       HERO SECTION
+    ═══════════════════════════════════════════════════ */
+    .hero {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 60px 40px 30px;
+      position: relative;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      border-radius: 30px;
+      font-family: 'JetBrains Mono';
+      font-size: 0.6rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 245, 196, 0.2);
+      background: rgba(0, 245, 196, 0.04);
+      margin-bottom: 28px;
+      animation: fadeInDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero h1 {
+      font-size: clamp(2.5rem, 7vw, 5rem);
+      font-weight: 800;
+      letter-spacing: -3px;
+      line-height: 1.05;
+      margin-bottom: 20px;
+      animation: fadeInUp 0.8s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .hero h1 .gradient {
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--violet) 50%, var(--blue) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hero-sub {
+      font-family: 'JetBrains Mono';
+      font-size: clamp(0.7rem, 1.5vw, 0.88rem);
+      color: var(--muted);
+      max-width: 600px;
+      line-height: 1.7;
+      animation: fadeInUp 0.8s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .typing-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--cyan);
+      margin-left: 2px;
+      animation: cursorBlink 1s step-end infinite;
+      vertical-align: text-bottom;
+    }
+
+    @keyframes cursorBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       STATS ROW
+    ═══════════════════════════════════════════════════ */
+    .stats-row {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+      margin-top: 40px;
+      animation: fadeInUp 0.8s 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--cyan);
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-family: 'JetBrains Mono';
+      font-size: 0.55rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 35px;
+      background: var(--border2);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       MODE SELECTION
+    ═══════════════════════════════════════════════════ */
+    .modes-section {
+      padding: 20px 40px 60px;
+      animation: fadeInUp 0.8s 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .section-label {
+      text-align: center;
+      font-family: 'JetBrains Mono';
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      color: var(--muted);
+      margin-bottom: 30px;
+    }
+
+    .modes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .mode-card {
+      position: relative;
+      background: rgba(11, 17, 32, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 40px 32px 36px;
+      cursor: pointer;
+      transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+      text-decoration: none;
+      color: inherit;
+      overflow: hidden;
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    /* Gradient border glow */
+    .mode-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      padding: 1px;
+      background: linear-gradient(135deg, var(--accent), transparent 60%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 0.5s;
+    }
+
+    /* Ambient glow behind card */
+    .mode-card::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at center, var(--accent-glow) 0%, transparent 55%);
+      opacity: 0;
+      transition: opacity 0.5s;
+      pointer-events: none;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      border-color: var(--accent);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5), 0 0 30px var(--accent-glow);
+    }
+
+    .mode-card:hover::before { opacity: 1; }
+    .mode-card:hover::after { opacity: 0.07; }
+
+    .card-study {
+      --accent: var(--cyan);
+      --accent-glow: rgba(0, 245, 196, 0.15);
+    }
+
+    .card-car {
+      --accent: var(--violet);
+      --accent-glow: rgba(124, 58, 237, 0.15);
+    }
+
+    .card-icon-wrap {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      margin-bottom: 24px;
+      position: relative;
+      z-index: 2;
+      transition: transform 0.4s, box-shadow 0.4s;
+    }
+
+    .card-study .card-icon-wrap {
+      background: linear-gradient(135deg, rgba(0, 245, 196, 0.15), rgba(0, 245, 196, 0.05));
+      border: 1px solid rgba(0, 245, 196, 0.2);
+    }
+
+    .card-car .card-icon-wrap {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.15), rgba(124, 58, 237, 0.05));
+      border: 1px solid rgba(124, 58, 237, 0.2);
+    }
+
+    .mode-card:hover .card-icon-wrap {
+      transform: scale(1.1);
+      box-shadow: 0 0 25px var(--accent-glow);
+    }
+
+    .card-tag {
+      font-family: 'JetBrains Mono';
+      font-size: 0.55rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--accent);
+      margin-bottom: 10px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .mode-card h2 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .mode-card p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.65;
+      position: relative;
+      z-index: 2;
+      margin-bottom: 20px;
+    }
+
+    .card-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      position: relative;
+      z-index: 2;
+      margin-top: auto;
+    }
+
+    .feature-tag {
+      font-family: 'JetBrains Mono';
+      font-size: 0.55rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.3s;
+    }
+
+    .mode-card:hover .feature-tag {
+      border-color: var(--accent);
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .card-arrow {
+      position: absolute;
+      bottom: 28px;
+      right: 28px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      transition: all 0.4s;
+      z-index: 2;
+    }
+
+    .mode-card:hover .card-arrow {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+      transform: translateX(4px);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       FEATURES STRIP
+    ═══════════════════════════════════════════════════ */
+    .features-strip {
+      display: flex;
+      justify-content: center;
+      gap: 48px;
+      padding: 30px 40px 50px;
+      animation: fadeInUp 0.8s 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono';
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    .feature-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════════════════ */
+    .footer {
+      text-align: center;
+      padding: 20px;
+      font-family: 'JetBrains Mono';
+      font-size: 0.58rem;
+      color: var(--muted2);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════════════ */
+    @media (max-width: 768px) {
+      .navbar { padding: 16px 20px; }
+      .hero { padding: 40px 20px 20px; }
+      .modes-section { padding: 20px 20px 40px; }
+      .modes-grid { grid-template-columns: 1fr; gap: 16px; }
+      .mode-card { padding: 28px 24px; }
+      .stats-row { gap: 20px; flex-wrap: wrap; }
+      .features-strip { flex-wrap: wrap; gap: 20px; padding: 20px 20px 40px; }
+      .nav-status { display: none; }
+    }
+
+    @media (max-width: 480px) {
+      .hero h1 { letter-spacing: -1.5px; }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="neural-canvas"></canvas>
+
+  <div class="page">
+    <!-- NAV -->
+    <nav class="navbar">
+      <div class="nav-logo">
+        <div class="logo-icon">🧠</div>
+        <div class="logo-text">Neuro<span>Watch</span></div>
+      </div>
+      <div class="nav-status">
+        <div class="status-dot"></div>
+        System Online
+      </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-badge">
+        ⚡ EEG-Powered Cognitive AI
+      </div>
+      <h1>
+        Your Brain,<br>
+        <span class="gradient">Decoded in Real-Time</span>
+      </h1>
+      <p class="hero-sub" id="typed-text"></p>
+
+      <div class="stats-row">
+        <div class="stat-item">
+          <div class="stat-val" data-target="4">0</div>
+          <div class="stat-label">Brain States</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-val" data-target="100">0</div>
+          <div class="stat-label">% Neural Sync</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-val" data-target="5">0</div>
+          <div class="stat-label">EEG Bands</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-val">AI</div>
+          <div class="stat-label">Vision Guard</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE SELECTION -->
+    <section class="modes-section">
+      <div class="section-label">— Select Your Mode —</div>
+      <div class="modes-grid">
+        <!-- Study Mode -->
+        <a href="index.html" class="mode-card card-study" id="card-study">
+          <div class="card-icon-wrap">🧠</div>
+          <div class="card-tag">Cognitive Lab</div>
+          <h2>Study Mode</h2>
+          <p>Deep cognitive analysis for research and productivity. Track focus, relaxation, drowsiness and mental workload with real-time EEG classification.</p>
+          <div class="card-features">
+            <span class="feature-tag">EEG Analysis</span>
+            <span class="feature-tag">Focus Tracking</span>
+            <span class="feature-tag">Vision AI</span>
+            <span class="feature-tag">Session Reports</span>
+          </div>
+          <div class="card-arrow">→</div>
+        </a>
+
+        <!-- NeuroCar Mode -->
+        <a href="driver.html" class="mode-card card-car" id="card-car">
+          <div class="card-icon-wrap">🏎️</div>
+          <div class="card-tag">Safety First</div>
+          <h2>NeuroCar Mode</h2>
+          <p>Real-time driver monitoring with drowsiness detection, emergency protocols, and AI-powered safety interventions. Cockpit-grade interface.</p>
+          <div class="card-features">
+            <span class="feature-tag">Driver Safety</span>
+            <span class="feature-tag">Emergency FRP</span>
+            <span class="feature-tag">Gaze Detection</span>
+            <span class="feature-tag">Auto-Pilot</span>
+          </div>
+          <div class="card-arrow">→</div>
+        </a>
+      </div>
+    </section>
+
+    <!-- FEATURES STRIP -->
+    <div class="features-strip">
+      <div class="feature-item">
+        <div class="feature-icon">📡</div>
+        <span>EDF File Processing</span>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">🤖</div>
+        <span>MLP Neural Network</span>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">👁️</div>
+        <span>MediaPipe Vision</span>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">📱</div>
+        <span>YOLOv3 Detection</span>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+      NeuroWatch v2.1 · Neural Interface Platform
+    </footer>
+  </div>
+
+  <script>
+    /* ═══════════════════════════════════════════════════
+       NEURAL NETWORK CANVAS ANIMATION
+    ═══════════════════════════════════════════════════ */
+    const canvas = document.getElementById('neural-canvas');
+    const ctx = canvas.getContext('2d');
+    let nodes = [];
+    let animFrame;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    class Node {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.vx = (Math.random() - 0.5) * 0.4;
+        this.vy = (Math.random() - 0.5) * 0.4;
+        this.r = Math.random() * 2 + 1;
+        this.color = Math.random() > 0.5
+          ? `rgba(0, 245, 196, ${Math.random() * 0.4 + 0.1})`
+          : `rgba(124, 58, 237, ${Math.random() * 0.3 + 0.1})`;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+        if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+    }
+
+    function initNodes() {
+      const count = Math.min(80, Math.floor((canvas.width * canvas.height) / 15000));
+      nodes = [];
+      for (let i = 0; i < count; i++) nodes.push(new Node());
+    }
+    initNodes();
+
+    function drawNetwork() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const maxDist = 160;
+      for (let i = 0; i < nodes.length; i++) {
+        nodes[i].update();
+        nodes[i].draw();
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x;
+          const dy = nodes[i].y - nodes[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < maxDist) {
+            const alpha = (1 - dist / maxDist) * 0.12;
+            ctx.beginPath();
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
+            ctx.strokeStyle = `rgba(0, 245, 196, ${alpha})`;
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+          }
+        }
+      }
+      animFrame = requestAnimationFrame(drawNetwork);
+    }
+    drawNetwork();
+
+    /* ═══════════════════════════════════════════════════
+       FLOATING PARTICLES
+    ═══════════════════════════════════════════════════ */
+    function createParticles() {
+      const container = document.body;
+      for (let i = 0; i < 20; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const size = Math.random() * 3 + 1;
+        const dur = Math.random() * 20 + 15;
+        const delay = Math.random() * 20;
+        const left = Math.random() * 100;
+        const isCyan = Math.random() > 0.5;
+        p.style.cssText = `
+          width:${size}px; height:${size}px;
+          left:${left}%;
+          background:${isCyan ? 'rgba(0,245,196,0.5)' : 'rgba(124,58,237,0.4)'};
+          animation-duration:${dur}s;
+          animation-delay:${delay}s;
+          box-shadow: 0 0 ${size * 3}px ${isCyan ? 'rgba(0,245,196,0.3)' : 'rgba(124,58,237,0.2)'};
+        `;
+        container.appendChild(p);
+      }
+    }
+    createParticles();
+
+    /* ═══════════════════════════════════════════════════
+       TYPING ANIMATION
+    ═══════════════════════════════════════════════════ */
+    const phrases = [
+      "Real-time EEG cognitive state classification powered by MLP Neural Networks.",
+      "AI Vision Guard: Eyes, yawning, distraction & phone detection.",
+      "4 cognitive states: Focused · Relaxed · Drowsy · Sleeping.",
+      "Upload EDF files or stream live EEG for instant brain analysis."
+    ];
+
+    const typedEl = document.getElementById('typed-text');
+    let phraseIdx = 0, charIdx = 0, isDeleting = false;
+
+    function typeLoop() {
+      const current = phrases[phraseIdx];
+      if (!isDeleting) {
+        typedEl.innerHTML = current.substring(0, charIdx) + '<span class="typing-cursor"></span>';
+        charIdx++;
+        if (charIdx > current.length) {
+          isDeleting = true;
+          setTimeout(typeLoop, 2500);
+          return;
+        }
+        setTimeout(typeLoop, 30);
+      } else {
+        typedEl.innerHTML = current.substring(0, charIdx) + '<span class="typing-cursor"></span>';
+        charIdx--;
+        if (charIdx < 0) {
+          isDeleting = false;
+          phraseIdx = (phraseIdx + 1) % phrases.length;
+          charIdx = 0;
+          setTimeout(typeLoop, 400);
+          return;
+        }
+        setTimeout(typeLoop, 15);
+      }
+    }
+    typeLoop();
+
+    /* ═══════════════════════════════════════════════════
+       COUNT-UP ANIMATION
+    ═══════════════════════════════════════════════════ */
+    document.querySelectorAll('.stat-val[data-target]').forEach(el => {
+      const target = parseInt(el.dataset.target);
+      let current = 0;
+      const step = Math.max(1, Math.floor(target / 40));
+      const interval = setInterval(() => {
+        current += step;
+        if (current >= target) { current = target; clearInterval(interval); }
+        el.textContent = current;
+      }, 40);
+    });
+
+    /* ═══════════════════════════════════════════════════
+       INTERACTIVE CARD TILT
+    ═══════════════════════════════════════════════════ */
+    document.querySelectorAll('.mode-card').forEach(card => {
+      card.addEventListener('mousemove', e => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `translateY(-8px) scale(1.02) perspective(800px) rotateY(${x * 6}deg) rotateX(${-y * 6}deg)`;
+      });
+      card.addEventListener('mouseleave', () => {
+        card.style.transform = '';
+      });
+    });
+  </script>
+</body>
+
+</html>
