@@ -142,7 +142,33 @@ pip install -r requirements.txt
 
 A `Dockerfile` is included for container platforms (such as **Hugging Face Spaces**, **Railway**, **Google Cloud Run**, or **Render** with ≥ 1 GB RAM).
 
-> **Note:** Windows hardware actions in `backend/laptop_actions.py` (screen lock, brightness, volume, TTS, and `pywhatkit`) are automatically skipped on Linux/cloud servers; web UI alerts, audio, EEG inference, and webcam vision analysis work normally.
+### Local vs. Cloud-Deployed Features
+
+| Feature | Local (Windows `START.bat`) | Cloud-Deployed (Linux Container) |
+| :--- | :---: | :---: |
+| **Portal, NeuroStudy & NeuroCar UIs** | Available | Available |
+| **EEG `.edf` Classification & 4-Band PSD** | Available | Available |
+| **Webcam Vision (MediaPipe + YOLOv3-tiny)** | Available | Available *(requires HTTPS)* |
+| **In-Browser Visual Alerts & Alarm Audio** | Available | Available |
+| **Session Analytics, Reports & CSV Export** | Available | Available *(MongoDB / in-memory)* |
+| **Screen Brightness Dimming / Restore** | Available | Not Available *(browser sandbox / Linux)* |
+| **System Volume / Mute & Media Pause** | Available | Not Available *(browser sandbox / Linux)* |
+| **Windows Workstation Lock & Voice TTS** | Available | Not Available *(Windows-only APIs)* |
+| **WhatsApp FRP (`pywhatkit`)** | Available | Not Available *(requires local desktop browser)* |
+
+### Deployment Challenges & How We Resolved Them
+
+1. **Windows-Only OS APIs on Linux Containers (`backend/laptop_actions.py`)**
+   - *Problem:* `ctypes.windll.user32` (screen lock, volume, media keys), PowerShell WMI/TTS (`WmiMonitorBrightnessMethods`, `System.Speech`), and `pywhatkit` (desktop WhatsApp Web) crash on Linux servers (`AttributeError: module 'ctypes' has no attribute 'windll'`) and cannot control a remote user's laptop due to browser sandboxing.
+   - *Solution:* Guarded all Windows-specific functions with `sys.platform == "win32"` (`IS_WINDOWS`) and scoped `pywhatkit` in `requirements.txt` to `sys_platform == "win32"`. Local Windows runs keep full OS automation, while cloud deployments skip OS calls cleanly and rely on in-browser visual/audio alerts.
+
+2. **Frontend API URL Detection on Deployed Domains (`frontend/index.html`, `frontend/driver.html`)**
+   - *Problem:* The frontend previously fell back to `http://127.0.0.1:8000` when accessed on standard HTTP/HTTPS ports (`''`), breaking API calls in cloud environments.
+   - *Solution:* Updated `API` detection to use same-origin (`''`) over HTTP/HTTPS on any port (while preserving `:8001` → `:8000` for local dual-server runs) and added a root `/` redirect to `/ui/landing.html` in `backend/main.py`.
+
+3. **Hardcoded Local Config & Missing Container Setup (`backend/main.py`, `Dockerfile`)**
+   - *Problem:* MongoDB URI, server port (`8000`), and FRP phone numbers were hardcoded, and OpenCV/MediaPipe require Linux system libraries (`libgl1`, `libglib2.0-0`) inside Docker.
+   - *Solution:* Added `MONGODB_URI`, `PORT`, and `FRP_TARGET_NUMBERS` environment variable support, plus a `Dockerfile` and pinned `requirements.txt`.
 
 ---
 

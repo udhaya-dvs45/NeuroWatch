@@ -1,0 +1,11 @@
+venv/
+.venv/
+.git/
+.gitignore
+docs/
+START.bat
+README.md
+__pycache__/
+*.pyc
+*.log
+.env
